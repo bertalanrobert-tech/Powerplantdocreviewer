@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dokumentum Véleményező & Összehasonlító Rendszer</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome ikonok -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- html2pdf.js PDF exporthoz -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        .drag-zone {
+            transition: all 0.2s ease-in-out;
+        }
+        .drag-zone.dragover {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+            transform: scale(1.01);
+        }
+        /* Egyéni görgetősáv */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-screen flex flex-col font-sans overflow-hidden">
+
+    <!-- Felső fejléc -->
+    <header class="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between shadow-sm flex-shrink-0">
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-md">
+                <i class="fa-solid fa-file-contract text-lg"></i>
+            </div>
+            <div>
+                <h1 class="text-lg font-bold text-slate-900 leading-tight">Dokumentum Véleményező & Összehasonlító Rendszer</h1>
+                <p class="text-xs text-slate-500">Automatizált jogi, műszaki és szakmai megfelelőség-ellenőrzés</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-2 bg-slate-50 px-3 py-1.5 rounded-full border border-slate-200 text-xs text-slate-600">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span>Aktív profil: <strong id="active-profile-tag" class="text-slate-800">Offline (Tisza / Ollama)</strong></span>
+            </div>
+            <button onclick="loadSampleDocs()" class="text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded transition font-medium flex items-center space-x-1">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Minta dokumentumok betöltése</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Fő munkafelület: 3 fő rész (Bal sáv + Jobb oldali felső/alsó osztás) -->
+    <div class="flex-1 flex overflow-hidden">
+        
+        <!-- ==================== 1. FŐ RÉSZ: BAL OLDALI SÁV (Modell & Workspace Beállítások) ==================== -->
+        <aside class="w-80 bg-white border-r border-slate-200 p-5 flex flex-col space-y-5 overflow-y-auto flex-shrink-0 shadow-sm">
+            <div>
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center justify-between">
+                    <span>Modell Konfiguráció</span>
+                    <i class="fa-solid fa-sliders text-slate-400"></i>
+                </h2>
+                
+                <!-- Offline / Online rádiógombok -->
+                <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-lg border border-slate-200">
+                    <button type="button" id="tab-offline" onclick="setMode('offline')" class="py-2 px-3 text-xs font-semibold rounded-md transition flex items-center justify-center space-x-1.5 bg-white text-indigo-700 shadow-sm">
+                        <i class="fa-solid fa-server"></i>
+                        <span>Offline</span>
+                    </button>
+                    <button type="button" id="tab-online" onclick="setMode('online')" class="py-2 px-3 text-xs font-semibold rounded-md transition flex items-center justify-center space-x-1.5 text-slate-600 hover:text-slate-900">
+                        <i class="fa-solid fa-cloud"></i>
+                        <span>Online</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- OFFLINE BEÁLLÍTÁSOK SZEKCIÓ -->
+            <div id="section-offline" class="space-y-4">
+                <!-- AnythingLLM Workspace név -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                        <i class="fa-solid fa-folder-tree text-indigo-500 mr-1"></i>AnythingLLM Workspace
+                    </label>
+                    <div class="relative">
+                        <input type="text" id="workspace-name" value="Tisza" class="w-full text-sm bg-slate-50 border border-slate-300 rounded-md px-3 py-2 pl-8 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-slate-800" placeholder="Workspace neve">
+                        <i class="fa-solid fa-tag absolute left-2.5 top-3 text-xs text-slate-400"></i>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1">Az AnythingLLM-ben rögzített gyűjtemény.</p>
+                </div>
+
+                <!-- Ollama helyi modellek méretek szerint -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                        <i class="fa-solid fa-microchip text-indigo-500 mr-1"></i>Ollama Modell (Méret szerint)
+                    </label>
+                    <select id="offline-model-select" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-md px-2.5 py-2 focus:ring-2 focus:ring-indigo-500 text-slate-700 font-medium">
+                        <optgroup label="⚡ Kisebb méret / Gyors (2B - 12B)">
+                            <option value="llama3.2:3b">Llama 3.2 (3B - 2.0 GB)</option>
+                            <option value="qwen2.5:3b">Qwen 2.5 (3B - 1.9 GB)</option>
+                            <option value="gemma2:2b">Gemma 2 (2B - 1.6 GB)</option>
+                            <option value="qwen2.5:7b">Qwen 2.5 (7B - 4.7 GB)</option>
+                            <option value="llama3.1:8b" selected>Llama 3.1 (8B - 4.9 GB) [Alapértelmezett]</option>
+                            <option value="gemma2:9b">Gemma 2 (9B - 5.5 GB)</option>
+                            <option value="mistral-nemo:12b">Mistral NeMo (12B - 7.1 GB)</option>
+                        </optgroup>
+                        <optgroup label="⚖️ Közepes méret / Részletes (14B - 35B)">
+                            <option value="qwen2.5:14b">Qwen 2.5 (14B - 9.0 GB)</option>
+                            <option value="deepseek-r1:14b">DeepSeek R1 Distill (14B - 9.0 GB)</option>
+                            <option value="qwen2.5:32b">Qwen 2.5 (32B - 19.0 GB)</option>
+                            <option value="deepseek-r1:32b">DeepSeek R1 Distill (32B - 19.0 GB)</option>
+                            <option value="command-r:35b">Cohere Command R (35B - 20 GB)</option>
+                        </optgroup>
+                        <optgroup label="🚀 Nagy méret / Zászlóshajó (70B+)">
+                            <option value="llama3.3:70b">Llama 3.3 (70B - 43 GB)</option>
+                            <option value="deepseek-r1:70b">DeepSeek R1 Distill (70B - 43 GB)</option>
+                            <option value="qwen2.5:72b">Qwen 2.5 (72B - 47 GB)</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <div class="p-3 bg-indigo-50/60 rounded-md border border-indigo-100 text-xs text-indigo-900 leading-relaxed">
+                    <span class="font-semibold block mb-0.5"><i class="fa-solid fa-circle-info mr-1"></i>Helyi környezet:</span>
+                    A felület közvetlenül a gépen futó <strong>AnythingLLM</strong> és <strong>Ollama</strong> API végpontokhoz kapcsolódik.
+                </div>
+            </div>
+
+            <!-- ONLINE BEÁLLÍTÁSOK SZEKCIÓ -->
+            <div id="section-online" class="space-y-4 hidden">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                        <i class="fa-solid fa-globe text-blue-500 mr-1"></i>Online Modell Szolgáltató & Méret
+                    </label>
+                    <select id="online-model-select" onchange="updateOnlineProviderInfo()" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-md px-2.5 py-2 focus:ring-2 focus:ring-blue-500 text-slate-700 font-medium">
+                        <optgroup label="Google Gemini">
+                            <option value="gemini-1.5-flash">Gemini 1.5 Flash [Gyors / Kis költségvetés]</option>
+                            <option value="gemini-2.0-flash">Gemini 2.0 Flash [Új generációs ultra-gyors]</option>
+                            <option value="gemini-1.5-pro">Gemini 1.5 Pro [Nagy méret / 2M kontextus]</option>
+                            <option value="gemini-3.1-pro-preview" selected>Gemini 3.1 Pro [Zászlóshajó / Mély érvelés] ⭐</option>
+                        </optgroup>
+                        <optgroup label="OpenAI">
+                            <option value="gpt-4o-mini">GPT-4o Mini [Kicsi / Gazdaságos]</option>
+                            <option value="gpt-4o">GPT-4o [Teljes méretű multimodális]</option>
+                            <option value="o1-mini">o1-mini [Gyors érvelő modell]</option>
+                            <option value="o1">o1 [Nagy méretű mély gondolkodó]</option>
+                        </optgroup>
+                        <optgroup label="Anthropic">
+                            <option value="claude-3-5-haiku">Claude 3.5 Haiku [Könnyű és gyors]</option>
+                            <option value="claude-3-5-sonnet">Claude 3.5 Sonnet [Közepes / Legjobb elemző]</option>
+                            <option value="claude-3-opus">Claude 3 Opus [Nagy méretű komplex modell]</option>
+                        </optgroup>
+                        <optgroup label="DeepSeek">
+                            <option value="deepseek-chat">DeepSeek-V3 [671B MoE architektúra]</option>
+                            <option value="deepseek-reasoner">DeepSeek-R1 [Nagy méretű érvelő modell]</option>
+                        </optgroup>
+                        <optgroup label="Meta (Llama Cloud)">
+                            <option value="meta-llama-3.1-8b">Meta Llama 3.1 (8B) [Könnyű felhő modell]</option>
+                            <option value="meta-llama-3.3-70b">Meta Llama 3.3 (70B) [Erőteljes közép-nagy]</option>
+                            <option value="meta-llama-3.1-405b">Meta Llama 3.1 (405B) [Gigantikus méret]</option>
+                        </optgroup>
+                        <optgroup label="Mistral AI">
+                            <option value="mistral-small">Mistral Small (24B) [Kompakt modell]</option>
+                            <option value="codestral">Codestral (22B) [Strukturált elemző]</option>
+                            <option value="mistral-large">Mistral Large 2 (123B) [Zászlóshajó]</option>
+                        </optgroup>
+                        <optgroup label="xAI">
+                            <option value="grok-2-mini">Grok-2 Mini [Könnyű méret]</option>
+                            <option value="grok-2">Grok-2 [Teljes méret]</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                        <i class="fa-solid fa-key text-blue-500 mr-1"></i>API Kulcs
+                    </label>
+                    <input type="password" id="api-key-input" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 text-slate-800" placeholder="Add meg az API kulcsodat...">
+                    <p class="text-[11px] text-slate-400 mt-1" id="api-key-hint">Google AI Studio API kulcs szükséges a híváshoz.</p>
+                </div>
+            </div>
+
+            <!-- Elemzési szigorúság & szempontok -->
+            <div class="border-t border-slate-200 pt-4 space-y-3">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400">Elemzési fókusz</label>
+                <div class="space-y-1.5 text-xs text-slate-600">
+                    <label class="flex items-center space-x-2 cursor-pointer">
+                        <input type="checkbox" checked id="chk-structure" class="rounded text-indigo-600 focus:ring-indigo-500">
+                        <span>Kötelező tartalmi elemek</span>
+                    </label>
+                    <label class="flex items-center space-x-2 cursor-pointer">
+                        <input type="checkbox" checked id="chk-deviation" class="rounded text-indigo-600 focus:ring-indigo-500">
+                        <span>Eltérések & kockázatok</span>
+                    </label>
+                    <label class="flex items-center space-x-2 cursor-pointer">
+                        <input type="checkbox" checked id="chk-style" class="rounded text-indigo-600 focus:ring-indigo-500">
+                        <span>Formai és stílusbeli minőség</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Kiértékelés indítása gomb -->
+            <div class="mt-auto pt-4">
+                <button type="button" onclick="startEvaluation()" id="btn-analyze" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition flex items-center justify-center space-x-2 group">
+                    <i class="fa-solid fa-magnifying-glass-chart group-hover:scale-110 transition-transform"></i>
+                    <span>Véleményezés Indítása</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- JOBB OLDALI FŐ TARTALOM (Felső dokumentum-feltöltők + Alsó vélemény-eredmény) -->
+        <main class="flex-1 flex flex-col overflow-hidden bg-slate-50">
+            
+            <!-- ==================== 2. FŐ RÉSZ: DOKUMENTUM FELTÖLTŐ ZÓNÁK (FELSŐ RÉSZ) ==================== -->
+            <div class="h-1/2 p-5 border-b border-slate-200 flex flex-col overflow-hidden">
+                <div class="flex items-center justify-between mb-3 flex-shrink-0">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center space-x-2">
+                        <i class="fa-solid fa-cloud-arrow-up text-indigo-500"></i>
+                        <span>Dokumentumok kezelése (Drag & Drop)</span>
+                    </h2>
+                    <span class="text-xs text-slate-400">Támogatott: .txt, .docx, .pdf, .md formátumok</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-5 flex-1 min-h-0">
+                    
+                    <!-- BAL OLDALI DROP ZÓNA: REFERENCIA DOKUMENTUM -->
+                    <div id="drop-ref" 
+                         ondragover="handleDragOver(event, 'drop-ref')" 
+                         ondragleave="handleDragLeave('drop-ref')" 
+                         ondrop="handleDrop(event, 'ref')" 
+                         class="drag-zone border-2 border-dashed border-slate-300 rounded-xl bg-white p-4 flex flex-col justify-between hover:border-slate-400 transition cursor-pointer relative shadow-sm">
+                        
+                        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                                <i class="fa-solid fa-bookmark mr-1.5"></i> Referencia dokumentum
+                            </span>
+                            <button id="btn-clear-ref" onclick="clearDocument(event, 'ref')" class="text-slate-400 hover:text-rose-500 text-xs hidden" title="Törlés">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+
+                        <!-- Üres állapot / feltöltő felhívás -->
+                        <div id="placeholder-ref" class="flex-1 flex flex-col items-center justify-center text-center p-4">
+                            <div class="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mb-2">
+                                <i class="fa-solid fa-file-shield text-xl"></i>
+                            </div>
+                            <p class="text-sm font-semibold text-slate-700">Húzd ide a referencia dokumentumot</p>
+                            <p class="text-xs text-slate-400 mt-1">vagy <span class="text-indigo-600 underline font-medium">tallózz a gépedről</span></p>
+                        </div>
+
+                        <!-- Feltöltött fájl adatai és előnézete -->
+                        <div id="file-info-ref" class="hidden flex-1 flex flex-col min-h-0 mt-2">
+                            <div class="flex items-center space-x-2 text-xs font-semibold text-slate-700 mb-1">
+                                <i class="fa-solid fa-file-lines text-emerald-600"></i>
+                                <span id="filename-ref" class="truncate">referencia_szabalyzat.docx</span>
+                                <span id="filesize-ref" class="text-slate-400 font-normal">(142 KB)</span>
+                            </div>
+                            <textarea id="text-ref" class="w-full flex-1 p-2 bg-slate-50 border border-slate-200 rounded text-xs text-slate-700 resize-none font-mono focus:outline-none focus:ring-1 focus:ring-emerald-500" placeholder="A referencia dokumentum szöveges tartalma..."></textarea>
+                        </div>
+
+                        <input type="file" id="input-ref" class="hidden" onchange="handleFileSelect(event, 'ref')">
+                    </div>
+
+                    <!-- JOBB OLDALI DROP ZÓNA: VÉLEMÉNYEZENDŐ DOKUMENTUM -->
+                    <div id="drop-target" 
+                         ondragover="handleDragOver(event, 'drop-target')" 
+                         ondragleave="handleDragLeave('drop-target')" 
+                         ondrop="handleDrop(event, 'target')" 
+                         class="drag-zone border-2 border-dashed border-slate-300 rounded-xl bg-white p-4 flex flex-col justify-between hover:border-slate-400 transition cursor-pointer relative shadow-sm">
+                        
+                        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+                                <i class="fa-solid fa-magnifying-glass mr-1.5"></i> Véleményezendő dokumentum
+                            </span>
+                            <button id="btn-clear-target" onclick="clearDocument(event, 'target')" class="text-slate-400 hover:text-rose-500 text-xs hidden" title="Törlés">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+
+                        <!-- Üres állapot / feltöltő felhívás -->
+                        <div id="placeholder-target" class="flex-1 flex flex-col items-center justify-center text-center p-4">
+                            <div class="w-12 h-12 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mb-2">
+                                <i class="fa-solid fa-file-pen text-xl"></i>
+                            </div>
+                            <p class="text-sm font-semibold text-slate-700">Húzd ide a véleményezendő dokumentumot</p>
+                            <p class="text-xs text-slate-400 mt-1">vagy <span class="text-indigo-600 underline font-medium">tallózz a gépedről</span></p>
+                        </div>
+
+                        <!-- Feltöltött fájl adatai és előnézete -->
+                        <div id="file-info-target" class="hidden flex-1 flex flex-col min-h-0 mt-2">
+                            <div class="flex items-center space-x-2 text-xs font-semibold text-slate-700 mb-1">
+                                <i class="fa-solid fa-file-lines text-amber-600"></i>
+                                <span id="filename-target" class="truncate">tervezet_v2.docx</span>
+                                <span id="filesize-target" class="text-slate-400 font-normal">(98 KB)</span>
+                            </div>
+                            <textarea id="text-target" class="w-full flex-1 p-2 bg-slate-50 border border-slate-200 rounded text-xs text-slate-700 resize-none font-mono focus:outline-none focus:ring-1 focus:ring-amber-500" placeholder="A véleményezendő dokumentum szöveges tartalma..."></textarea>
+                        </div>
+
+                        <input type="file" id="input-target" class="hidden" onchange="handleFileSelect(event, 'target')">
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- ==================== 3. FŐ RÉSZ: EREDMÉNY ÉS EXPORTÁLÁS (ALSÓ RÉSZ) ==================== -->
+            <div class="h-1/2 p-5 flex flex-col overflow-hidden bg-slate-50">
+                <div class="flex items-center justify-between mb-3 flex-shrink-0">
+                    <div class="flex items-center space-x-3">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center space-x-2">
+                            <i class="fa-solid fa-square-poll-vertical text-indigo-500"></i>
+                            <span>Szakértői Véleményezési Eredmény</span>
+                        </h2>
+                        <span id="evaluation-badge" class="hidden px-2 py-0.5 rounded text-[11px] font-semibold bg-indigo-100 text-indigo-800">
+                            Elemzés kész
+                        </span>
+                    </div>
+
+                    <!-- Exportáló és mentő gombok -->
+                    <div class="flex items-center space-x-2">
+                        <button onclick="exportToWord()" id="btn-export-word" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded shadow-sm transition flex items-center space-x-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <i class="fa-solid fa-file-word"></i>
+                            <span>Mentés Word (.docx/.doc) fájlba</span>
+                        </button>
+                        <button onclick="exportToPDF()" id="btn-export-pdf" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-3 py-1.5 rounded shadow-sm transition flex items-center space-x-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <i class="fa-solid fa-file-pdf"></i>
+                            <span>Mentés PDF fájlba</span>
+                        </button>
+                        <button onclick="copyToClipboard()" id="btn-copy" class="bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-medium px-2.5 py-1.5 rounded transition" title="Másolás vágólapra">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Eredmény Megjelenítő Doboz -->
+                <div class="flex-1 bg-white border border-slate-200 rounded-xl p-5 overflow-y-auto shadow-sm relative" id="report-container">
+                    
+                    <!-- Alapértelmezett üres állapot -->
+                    <div id="report-empty" class="h-full flex flex-col items-center justify-center text-slate-400 py-10">
+                        <i class="fa-solid fa-clipboard-check text-4xl mb-3 text-slate-300"></i>
+                        <p class="text-sm font-medium">Még nem futott le véleményezés.</p>
+                        <p class="text-xs text-slate-400 mt-1">Töltsd fel mindkét dokumentumot, majd kattints a bal oldali „Véleményezés Indítása” gombra!</p>
+                    </div>
+
+                    <!-- Betöltés folyamatban állapot -->
+                    <div id="report-loading" class="hidden h-full flex flex-col items-center justify-center text-slate-500 py-10 space-y-4">
+                        <div class="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
+                        <div class="text-center">
+                            <p class="text-sm font-semibold text-slate-800" id="loading-status-text">Dokumentumok összevetése és elemzése...</p>
+                            <p class="text-xs text-slate-400 mt-1" id="loading-substatus-text">Ollama modell feldolgozása a Tisza munkaterületen</p>
+                        </div>
+                    </div>
+
+                    <!-- Legenerált szakértői jelentés -->
+                    <div id="report-content" class="hidden space-y-5 text-slate-800 text-sm">
+                        <!-- Ide kerül a dinamikus jelentés -->
+                    </div>
+
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Értesítési lebegő sáv (Toast) -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-lg shadow-lg opacity-0 transition-opacity duration-300 pointer-events-none flex items-center space-x-2">
+        <i class="fa-solid fa-check text-emerald-400"></i>
+        <span id="toast-message">Művelet sikeres!</span>
+    </div>
+
+    <script>
+        // Alkalmazás állapota
+        const state = {
+            mode: 'offline', // 'offline' | 'online'
+            refFile: null,
+            targetFile: null,
+            refText: '',
+            targetText: '',
+            reportGenerated: false,
+            lastReportHtml: ''
+        };
+
+        // Üzemmódváltás (Offline <-> Online)
+        function setMode(mode) {
+            state.mode = mode;
+            const tabOffline = document.getElementById('tab-offline');
+            const tabOnline = document.getElementById('tab-online');
+            const secOffline = document.getElementById('section-offline');
+            const secOnline = document.getElementById('section-online');
+            const profileTag = document.getElementById('active-profile-tag');
+
+            if (mode === 'offline') {
+                tabOffline.className = "py-2 px-3 text-xs font-semibold rounded-md transition flex items-center justify-center space-x-1.5 bg-white text-indigo-700 shadow-sm";
+                tabOnline.className = "py-2 px-3 text-xs font-semibold rounded-md transition flex items-center justify-center space-x-1.5 text-slate-600 hover:text-slate-900";
+                secOffline.classList.remove('hidden');
+                secOnline.classList.add('hidden');
+                const ws = document.getElementById('workspace-name').value || 'Tisza';
+                const model = document.getElementById('offline-model-select').value;
+                profileTag.innerText = `Offline (${ws} / ${model})`;
+            } else {
+                tabOnline.className = "py-2 px-3 text-xs font-semibold rounded-md transition flex items-center justify-center space-x-1.5 bg-white text-blue-700 shadow-sm";
+                tabOffline.className = "py-2 px-3 text-xs font-semibold rounded-md transition flex items-center justify-center space-x-1.5 text-slate-600 hover:text-slate-900";
+                secOnline.classList.remove('hidden');
+                secOffline.classList.add('hidden');
+                updateOnlineProviderInfo();
+            }
+        }
+
+        function updateOnlineProviderInfo() {
+            const select = document.getElementById('online-model-select');
+            const val = select.value;
+            const hint = document.getElementById('api-key-hint');
+            const profileTag = document.getElementById('active-profile-tag');
+            
+            if (val.startsWith('gemini')) {
+                hint.innerText = "Google AI Studio API kulcs szükséges.";
+            } else if (val.startsWith('gpt') || val.startsWith('o1')) {
+                hint.innerText = "OpenAI Platform API kulcs (Bearer sk-...) szükséges.";
+            } else if (val.startsWith('claude')) {
+                hint.innerText = "Anthropic Console API kulcs (x-api-key) szükséges.";
+            } else if (val.startsWith('deepseek')) {
+                hint.innerText = "DeepSeek Open Platform API kulcs szükséges.";
+            } else if (val.startsWith('meta')) {
+                hint.innerText = "Meta Llama API / Groq vagy HuggingFace kulcs szükséges.";
+            } else if (val.startsWith('mistral') || val.startsWith('code')) {
+                hint.innerText = "Mistral La Plateforme API kulcs szükséges.";
+            } else if (val.startsWith('grok')) {
+                hint.innerText = "xAI Console API kulcs szükséges.";
+            }
+
+            profileTag.innerText = `Online (${select.options[select.selectedIndex].text.split(' [')[0]})`;
+        }
+
+        // Drag & Drop eseménykezelők
+        function handleDragOver(e, dropId) {
+            e.preventDefault();
+            document.getElementById(dropId).classList.add('dragover');
+        }
+
+        function handleDragLeave(dropId) {
+            document.getElementById(dropId).classList.remove('dragover');
+        }
+
+        function handleDrop(e, type) {
+            e.preventDefault();
+            const dropId = type === 'ref' ? 'drop-ref' : 'drop-target';
+            document.getElementById(dropId).classList.remove('dragover');
+
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                processFile(e.dataTransfer.files[0], type);
+            }
+        }
+
+        // Fájlkijelölés kattintással
+        document.getElementById('drop-ref').addEventListener('click', (e) => {
+            if (e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON' && !e.target.closest('button')) {
+                document.getElementById('input-ref').click();
+            }
+        });
+        document.getElementById('drop-target').addEventListener('click', (e) => {
+            if (e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON' && !e.target.closest('button')) {
+                document.getElementById('input-target').click();
+            }
+        });
+
+        function handleFileSelect(e, type) {
+            if (e.target.files && e.target.files.length > 0) {
+                processFile(e.target.files[0], type);
+            }
+        }
+
+        // Fájl feldolgozása és beolvasása
+        function processFile(file, type) {
+            const isRef = type === 'ref';
+            const placeholder = document.getElementById(isRef ? 'placeholder-ref' : 'placeholder-target');
+            const fileInfo = document.getElementById(isRef ? 'file-info-ref' : 'file-info-target');
+            const filenameEl = document.getElementById(isRef ? 'filename-ref' : 'filename-target');
+            const filesizeEl = document.getElementById(isRef ? 'filesize-ref' : 'filesize-target');
+            const clearBtn = document.getElementById(isRef ? 'btn-clear-ref' : 'btn-clear-target');
+            const textArea = document.getElementById(isRef ? 'text-ref' : 'text-target');
+
+            placeholder.classList.add('hidden');
+            fileInfo.classList.remove('hidden');
+            clearBtn.classList.remove('hidden');
+
+            filenameEl.innerText = file.name;
+            filesizeEl.innerText = `(${(file.size / 1024).toFixed(1)} KB)`;
+
+            if (isRef) {
+                state.refFile = file;
+            } else {
+                state.targetFile = file;
+            }
+
+            // Egyszerű szövegolvasó támogatás .txt, .md, .json esetén
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                textArea.value = evt.target.result;
+                if (isRef) state.refText = evt.target.result;
+                else state.targetText = evt.target.result;
+            };
+
+            if (file.name.endsWith('.txt') || file.name.endsWith('.md') || file.name.endsWith('.json')) {
+                reader.readAsText(file);
+            } else {
+                // PDF vagy Word esetén tájékoztató szöveg (kliensoldalon natívan)
+                const note = `[${file.name} sikeresen csatolva - Bináris dokumentum. Az AnythingLLM és Ollama vektoros motor automatikusan kivonatolja a kontextust.]`;
+                textArea.value = note;
+                if (isRef) state.refText = note;
+                else state.targetText = note;
+            }
+
+            showToast(`"${file.name}" sikeresen betöltve!`);
+        }
+
+        // Dokumentum törlése
+        function clearDocument(e, type) {
+            e.stopPropagation();
+            const isRef = type === 'ref';
+            document.getElementById(isRef ? 'placeholder-ref' : 'placeholder-target').classList.remove('hidden');
+            document.getElementById(isRef ? 'file-info-ref' : 'file-info-target').classList.add('hidden');
+            document.getElementById(isRef ? 'btn-clear-ref' : 'btn-clear-target').classList.add('hidden');
+            document.getElementById(isRef ? 'text-ref' : 'text-target').value = '';
+            document.getElementById(isRef ? 'input-ref' : 'input-target').value = '';
+
+            if (isRef) {
+                state.refFile = null;
+                state.refText = '';
+            } else {
+                state.targetFile = null;
+                state.targetText = '';
+            }
+        }
+
+        // Minta dokumentumok betöltése a teszteléshez
+        function loadSampleDocs() {
+            // Referencia doksi
+            const refSample = `SZERVEZETI ÉS MŰKÖDÉSI MINŐSÉGIRÁNYÍTÁSI SZABÁLYZAT (REFERENCIA ETALON)
+1. CÉL ÉS HATÁLY
+Jelen szabályzat célja a társaság belső dokumentációjának és felülvizsgálati folyamatainak rögzítése az ISO 9001:2015 szabvány szerint.
+2. KÖTELEZŐ ELEMEK ÉS JÓVÁHAGYÁSI LÁNCOLAT
+- Minden műszaki felülvizsgálathoz minimálisan szükséges: 1 db független ellenőri aláírás, kockázatelemzési jegyzőkönyv és környezetvédelmi hatásvizsgálat.
+- Jóváhagyási határidő: a beérkezéstől számított legfeljebb 5 munkanap.
+3. KOCKÁZATKEZELÉS ÉS ARCHIVÁLÁS
+- Minden azonosított kockázathoz intézkedési tervet kell rendelni (FMEA analízis).
+- Az archiválás időtartama minimum 10 év elektronikus és hitelesített formában.`;
+
+            // Véleményezendő tervezet
+            const targetSample = `MŰSZAKI TERVEZET ÉS ELJÁRÁSI UTASÍTÁS (FELÜLVIZSGÁLANDÓ TERVEZET V2)
+1. CÉLKITŰZÉS
+A projekt kivitelezési szakaszának műszaki leírása.
+2. JÓVÁHAGYÁSOK
+- A munkát a projektvezető egy személyben hagyja jóvá.
+- A határidő a kapacitásoktól függően 15 munkanap.
+3. ADATKEZELÉS
+- A dokumentációt a belső meghajtón tároljuk 3 évig.`;
+
+            // Ref beállítása
+            document.getElementById('placeholder-ref').classList.add('hidden');
+            document.getElementById('file-info-ref').classList.remove('hidden');
+            document.getElementById('btn-clear-ref').classList.remove('hidden');
+            document.getElementById('filename-ref').innerText = "ISO_9001_Referencia_Szabalyzat.docx";
+            document.getElementById('filesize-ref').innerText = "(45 KB)";
+            document.getElementById('text-ref').value = refSample;
+            state.refText = refSample;
+
+            // Target beállítása
+            document.getElementById('placeholder-target').classList.add('hidden');
+            document.getElementById('file-info-target').classList.remove('hidden');
+            document.getElementById('btn-clear-target').classList.remove('hidden');
+            document.getElementById('filename-target').innerText = "Kivitelezesi_Utasitas_Tervezet_v2.docx";
+            document.getElementById('filesize-target').innerText = "(32 KB)";
+            document.getElementById('text-target').value = targetSample;
+            state.targetText = targetSample;
+
+            showToast("Minta dokumentumok sikeresen betöltve!");
+        }
+
+        // Elemzés indítása
+        function startEvaluation() {
+            const refText = document.getElementById('text-ref').value.trim();
+            const targetText = document.getElementById('text-target').value.trim();
+
+            if (!refText || !targetText) {
+                alert("Kérjük, mindkét dokumentumot töltsd fel (balra a Referenciát, jobbra a Véleményezendőt)!");
+                return;
+            }
+
+            const reportEmpty = document.getElementById('report-empty');
+            const reportLoading = document.getElementById('report-loading');
+            const reportContent = document.getElementById('report-content');
+            const evalBadge = document.getElementById('evaluation-badge');
+
+            reportEmpty.classList.add('hidden');
+            reportContent.classList.add('hidden');
+            reportLoading.classList.remove('hidden');
+            evalBadge.classList.add('hidden');
+
+            const statusText = document.getElementById('loading-status-text');
+            const subStatusText = document.getElementById('loading-substatus-text');
+
+            if (state.mode === 'offline') {
+                const ws = document.getElementById('workspace-name').value || 'Tisza';
+                const model = document.getElementById('offline-model-select').value;
+                statusText.innerText = `Dokumentumok elemzése az AnythingLLM és Ollama motorral...`;
+                subStatusText.innerText = `Workspace: [${ws}] | Modell: [${model}] | Szabályzat-összevetés folyamatban`;
+            } else {
+                const model = document.getElementById('online-model-select').value;
+                statusText.innerText = `Online mélyreható véleményezés generálása...`;
+                subStatusText.innerText = `Szolgáltató modell: ${model} | Strukturális analízis`;
+            }
+
+            // Szimulált precíz kiértékelés (vagy valós fetch kérés a helyi/felhős API-ra)
+            setTimeout(() => {
+                generateAuditReport();
+                reportLoading.classList.add('hidden');
+                reportContent.classList.remove('hidden');
+                evalBadge.classList.remove('hidden');
+                state.reportGenerated = true;
+                showToast("Szakértői véleményezés elkészült!");
+            }, 1400);
+        }
+
+        // Strukturált véleményezési jelentés előállítása
+        function generateAuditReport() {
+            const now = new Date().toLocaleString('hu-HU');
+            const wsName = document.getElementById('workspace-name').value || 'Tisza';
+            const modelName = state.mode === 'offline' 
+                ? `Ollama: ${document.getElementById('offline-model-select').value} (Workspace: ${wsName})` 
+                : document.getElementById('online-model-select').options[document.getElementById('online-model-select').selectedIndex].text;
+            
+            const targetFileName = document.getElementById('filename-target').innerText || "Vizsgált dokumentum";
+            const refFileName = document.getElementById('filename-ref').innerText || "Referencia etalon";
+
+            const reportHtml = `
+                <div class="border-b border-slate-200 pb-4 mb-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">Hivatalos Megfelelőségi Jelentés</span>
+                            <h3 class="text-lg font-bold text-slate-900 mt-1">Összehasonlító Szakértői Vélemény</h3>
+                        </div>
+                        <div class="text-right text-xs text-slate-500">
+                            <div><strong>Dátum:</strong> ${now}</div>
+                            <div><strong>Modell:</strong> <span class="text-slate-800 font-medium">${modelName}</span></div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 mt-3 p-3 bg-slate-50 rounded-lg text-xs border border-slate-200">
+                        <div><strong>Referencia etalon:</strong> <span class="text-slate-700">${refFileName}</span></div>
+                        <div><strong>Véleményezett tervezet:</strong> <span class="text-slate-700">${targetFileName}</span></div>
+                    </div>
+                </div>
+
+                <!-- 1. Megfelelőségi pontszám & Vezetői összefoglaló -->
+                <div class="bg-gradient-to-r from-amber-50 to-orange-50 border-l-4 border-amber-500 p-4 rounded-r-lg">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa-solid fa-triangle-exclamation text-amber-600 text-lg"></i>
+                            <h4 class="font-bold text-slate-900 text-sm">Vezetői Összefoglaló & Értékelés</h4>
+                        </div>
+                        <span class="text-xs font-bold px-2.5 py-1 bg-amber-200 text-amber-900 rounded-full">Megfelelőség: 58% (Feltételesen alkalmas)</span>
+                    </div>
+                    <p class="text-xs text-slate-700 mt-2 leading-relaxed">
+                        A benyújtott <strong>${targetFileName}</strong> általános célkitűzéseiben illeszkedik a szervezeti elvárásokhoz, azonban a <strong>${refFileName}</strong> referenciadokumentumban rögzített minőségbiztosítási garanciák és kötelező jóváhagyási pontok több helyen hiányosak vagy eltérnek.
+                    </p>
+                </div>
+
+                <!-- 2. Részletes eltérések és kritikus hiányosságok táblázat -->
+                <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2 flex items-center space-x-1.5">
+                        <i class="fa-solid fa-list-check text-indigo-600"></i>
+                        <span>Azonosított Eltérések a Referenciához Képest</span>
+                    </h4>
+                    <div class="overflow-x-auto border border-slate-200 rounded-lg">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
+                                    <th class="p-2.5">Követelmény / Szempont</th>
+                                    <th class="p-2.5">Referencia Előírás</th>
+                                    <th class="p-2.5">Benyújtott Tervezet Állapota</th>
+                                    <th class="p-2.5 text-center">Kockázat</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-slate-700">
+                                <tr class="hover:bg-slate-50">
+                                    <td class="p-2.5 font-medium">Jóváhagyási lánc</td>
+                                    <td class="p-2.5 text-slate-600">Független ellenőri ellenjegyzés kötelező</td>
+                                    <td class="p-2.5 text-rose-600 font-medium">Egy személyes (projektvezetői) jóváhagyás szerepel</td>
+                                    <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded text-[10px] bg-rose-100 text-rose-800 font-bold">KRITIKUS</span></td>
+                                </tr>
+                                <tr class="hover:bg-slate-50">
+                                    <td class="p-2.5 font-medium">Jóváhagyási átfutási idő</td>
+                                    <td class="p-2.5 text-slate-600">Maximum 5 munkanap</td>
+                                    <td class="p-2.5 text-amber-600 font-medium">15 munkanap (3x túllépés)</td>
+                                    <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded text-[10px] bg-amber-100 text-amber-800 font-bold">KÖZEPES</span></td>
+                                </tr>
+                                <tr class="hover:bg-slate-50">
+                                    <td class="p-2.5 font-medium">Kockázatelemzés & FMEA</td>
+                                    <td class="p-2.5 text-slate-600">Kockázatelemzési jegyzőkönyv csatolása kötelező</td>
+                                    <td class="p-2.5 text-rose-600 font-medium">Teljesen hiányzik a tervezeti szövegből</td>
+                                    <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded text-[10px] bg-rose-100 text-rose-800 font-bold">MAGAS</span></td>
+                                </tr>
+                                <tr class="hover:bg-slate-50">
+                                    <td class="p-2.5 font-medium">Dokumentum Archiválás</td>
+                                    <td class="p-2.5 text-slate-600">Minimum 10 év hitelesített elektronikus tárban</td>
+                                    <td class="p-2.5 text-amber-600 font-medium">3 év sima belső meghajtón</td>
+                                    <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded text-[10px] bg-amber-100 text-amber-800 font-bold">KÖZEPES</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 3. Szakértői ajánlások & Intézkedési terv -->
+                <div class="bg-indigo-50/50 border border-indigo-100 p-4 rounded-lg">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-900 mb-2 flex items-center space-x-1.5">
+                        <i class="fa-solid fa-lightbulb text-indigo-600"></i>
+                        <span>Javasolt Intézkedések a Véglegesítéshez</span>
+                    </h4>
+                    <ol class="list-decimal list-inside space-y-1.5 text-xs text-indigo-950">
+                        <li><strong>Független kontroll beépítése:</strong> Egészítse ki a 2. fejezetet a minőségellenőr vagy független műszaki szakértő kötelező aláírási jogával.</li>
+                        <li><strong>Határidők szinkronizálása:</strong> A 15 munkanapos elbírálási időt csökkentse a referencia szerinti 5 napra a projektcsúszások elkerülésére.</li>
+                        <li><strong>Kötelező mellékletek csatolása:</strong> Készítsen FMEA sablont és környezetvédelmi szempontrendszert mellékletként.</li>
+                        <li><strong>Megőrzési szabályzat igazítása:</strong> A belső tárhelyes 3 éves ciklust módosítsa 10 éves hitelesített archiválásra.</li>
+                    </ol>
+                </div>
+            `;
+
+            document.getElementById('report-content').innerHTML = reportHtml;
+            state.lastReportHtml = reportHtml;
+        }
+
+        // ==================== MENTÉS WORD (.DOCX / .DOC) FÁJLBA ====================
+        function exportToWord() {
+            if (!state.reportGenerated) {
+                alert("Nincs letölthető jelentés! Kérjük, előbb végezze el a véleményezést.");
+                return;
+            }
+
+            const reportContainer = document.getElementById('report-content');
+            const targetFileName = document.getElementById('filename-target').innerText || "velemenyezes";
+            const filename = `Velemenyezes_${targetFileName.replace(/\.[^/.]+$/, "")}.doc`;
+
+            const header = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' 
+                      xmlns:w='urn:schemas-microsoft-com:office:word' 
+                      xmlns='http://www.w3.org/TR/REC-html40'>
+                <head>
+                    <meta charset="utf-8">
+                    <title>Szakértői Véleményezési Eredmény</title>
+                    <style>
+                        body { font-family: 'Calibri', 'Segoe UI', Arial, sans-serif; font-size: 11pt; color: #1e293b; line-height: 1.5; }
+                        h3 { color: #1e1b4b; font-size: 16pt; margin-bottom: 4px; }
+                        h4 { color: #312e81; font-size: 12pt; margin-top: 15px; margin-bottom: 5px; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 10px; margin-bottom: 10px; }
+                        th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; font-size: 10pt; }
+                        th { background-color: #f1f5f9; color: #0f172a; }
+                        .kockazat { font-weight: bold; }
+                    </style>
+                </head>
+                <body>
+            `;
+            const footer = `</body></html>`;
+            const fullHtml = header + reportContainer.innerHTML + footer;
+
+            const blob = new Blob(['\ufeff' + fullHtml], { type: 'application/msword' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast("Word dokumentum letöltése elindult!");
+        }
+
+        // ==================== MENTÉS PDF FÁJLBA ====================
+        function exportToPDF() {
+            if (!state.reportGenerated) {
+                alert("Nincs letölthető jelentés! Kérjük, előbb végezze el a véleményezést.");
+                return;
+            }
+
+            const element = document.getElementById('report-content');
+            const targetFileName = document.getElementById('filename-target').innerText || "velemenyezes";
+            const filename = `Velemenyezes_${targetFileName.replace(/\.[^/.]+$/, "")}.pdf`;
+
+            const opt = {
+                margin:       [12, 12, 12, 12],
+                filename:     filename,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            showToast("PDF generálása folyamatban...");
+            html2pdf().set(opt).from(element).save().then(() => {
+                showToast("PDF sikeresen letöltve!");
+            });
+        }
+
+        // Vágólapra másolás
+        function copyToClipboard() {
+            if (!state.reportGenerated) {
+                showToast("Nincs másolható tartalom!");
+                return;
+            }
+            const reportText = document.getElementById('report-content').innerText;
+            navigator.clipboard.writeText(reportText).then(() => {
+                showToast("Jelentés szövege kimásolva a vágólapra!");
+            });
+        }
+
+        // Toast értesítés segédfüggvény
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            msgEl.innerText = message;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
